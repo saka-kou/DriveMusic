@@ -1,0 +1,29 @@
+.hiddenPlayer {
+  position: fixed;
+  z-index: -1;
+  top: 0;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.visiblePlayer {
+  position: fixed;
+  z-index: 30;
+  bottom: var(--mobile-footer-height);
+  left: 50%;
+  display: flex;
+  width: min(88.7vw, 349px);
+  height: var(--mobile-footer-height);
+  align-items: center;
+  padding: 0.35rem 0.8rem;
+  transform: translateX(-50%);
+  border: 1px solid #e5dfca;
+  border-bottom: 0;
+  border-radius: 0.9rem 0.9rem 0 0;
+  background: #fffdf5;
+  box-shadow: 0 -0.2rem 0.9rem rgb(18 18 18 / 10%);
+}

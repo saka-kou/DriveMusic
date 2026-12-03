@@ -1,65 +1,50 @@
 type OpenMeteoResponse = {
     current?: {
-        temperature_2m?: number;
-        weather_code?: number;
+        temperature_2m?: unknown;
+        weather_code?: unknown;
     };
 };
 
 export async function GET(request: Request) {
-    const requestUrl = new URL(request.url);
-    const latitudeParam = requestUrl.searchParams.get("latitude");
-    const longitudeParam = requestUrl.searchParams.get("longitude");
-    const latitude = Number(latitudeParam);
-    const longitude = Number(longitudeParam);
+    const params = new URL(request.url).searchParams;
+    const latitudeText = params.get("latitude");
+    const longitudeText = params.get("longitude");
+    const latitude = Number(latitudeText);
+    const longitude = Number(longitudeText);
 
     if (
-        latitudeParam === null ||
-        longitudeParam === null ||
-        !Number.isFinite(latitude) ||
-        !Number.isFinite(longitude) ||
-        latitude < -90 ||
-        latitude > 90 ||
-        longitude < -180 ||
-        longitude > 180
+        latitudeText === null || longitudeText === null ||
+        !Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+        !Number.isFinite(longitude) || longitude < -180 || longitude > 180
     ) {
         return Response.json({ error: "緯度・経度が正しくありません。" }, { status: 400 });
     }
 
-    const params = new URLSearchParams({
-        latitude: String(latitude),
-        longitude: String(longitude),
-        current: "temperature_2m,weather_code",
-        temperature_unit: "celsius",
-        timezone: "auto",
-    });
+    const weatherUrl = new URL("https://api.open-meteo.com/v1/forecast");
+    weatherUrl.searchParams.set("latitude", String(latitude));
+    weatherUrl.searchParams.set("longitude", String(longitude));
+    weatherUrl.searchParams.set("current", "temperature_2m,weather_code");
 
     try {
-        const response = await fetch(
-            `https://api.open-meteo.com/v1/forecast?${params.toString()}`,
-            { cache: "no-store" },
-        );
-        if (!response.ok) {
-            return Response.json(
-                { error: "Open-Meteoから天気を取得できませんでした。" },
-                { status: 502 },
-            );
-        }
-
-        const data = (await response.json()) as OpenMeteoResponse;
+        const response = await fetch(weatherUrl, { cache: "no-store" });
+        const data = (await response.json()) as OpenMeteoResponse & { reason?: string };
         const temperature = data.current?.temperature_2m;
         const weatherCode = data.current?.weather_code;
-        if (typeof temperature !== "number" || typeof weatherCode !== "number") {
-            return Response.json(
-                { error: "Open-Meteoの応答に現在の天気情報がありません。" },
-                { status: 502 },
-            );
+
+        if (!response.ok) {
+            console.error("Weather API request failed:", response.status, data.reason);
+            return Response.json({ error: "天気情報を取得できませんでした。" }, { status: 502 });
+        }
+        if (
+            typeof temperature !== "number" || !Number.isFinite(temperature) ||
+            typeof weatherCode !== "number" || !Number.isFinite(weatherCode)
+        ) {
+            return Response.json({ error: "天気データを読み取れませんでした。" }, { status: 502 });
         }
 
         return Response.json({ temperature, weatherCode });
-    } catch {
-        return Response.json(
-            { error: "天気サービスに接続できませんでした。" },
-            { status: 502 },
-        );
+    } catch (error) {
+        console.error("Weather API connection failed:", error);
+        return Response.json({ error: "天気APIに接続できませんでした。" }, { status: 502 });
     }
 }
