@@ -271,9 +271,11 @@
 }
 
 .progress {
+  display: block;
+  width: 100%;
   height: 2px;
   margin: 0.1rem 0 0.4rem;
-  background: linear-gradient(90deg, #121212 40%, #ffcd00 40%);
+  accent-color: #ffcd00;
 }
 
 .controls {

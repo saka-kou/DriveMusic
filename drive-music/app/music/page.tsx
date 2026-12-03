@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { FormEvent } from "react";
 import Link from "next/link";
-import SpotifyPlayer from "@/app/components/SpotifyPlayer";
+import { usePlayback } from "@/app/components/PlaybackProvider";
 import styles from "./music.module.css";
 
 
@@ -27,18 +27,42 @@ const mockTracks = [
   { name: "君がくれた夏", artist: "レオ" },
 ];
 
+type TrackSearchResponse = {
+  results?: Array<{ tracks?: { items?: Track[] } }>;
+};
+
+function mockTrack(entry: (typeof mockTracks)[number], index: number): Track {
+  return {
+    id: `mock-${index}-${entry.name}`,
+    name: entry.name,
+    artists: [{ name: entry.artist }],
+    album: { name: "", images: [] },
+  };
+}
+
 export default function MusicPage() {
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
+  const {
+    playlist,
+    addTrack,
+    removeTrack,
+    isFavorite,
+    toggleFavorite,
+    playTrack: requestPlayTrack,
+    playback,
+    controls,
+    isLoggedIn,
+  } = usePlayback();
   const [userName, setUserName] = useState("");
   const [query, setQuery] = useState("");
   const [tracks, setTracks] = useState<Track[]>([]);
-  const [playlist, setPlaylist] = useState<Track[]>([]);
-  const [addedIds, setAddedIds] = useState<Set<string>>(() => new Set());
+  const [presetTracks, setPresetTracks] = useState<Track[]>(() => mockTracks.map(mockTrack));
   const [searchStarted, setSearchStarted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [autoPlayTrack, setAutoPlayTrack] = useState<Track | null>(null);
+  const [swipedTrackId, setSwipedTrackId] = useState<string | null>(null);
+  const [showTutorial, setShowTutorial] = useState(false);
+  const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -49,15 +73,43 @@ export default function MusicPage() {
       })
       .then((user) => {
         if (!active) return;
-        setIsLoggedIn(Boolean(user));
         if (user) setUserName(user.display_name || "Spotifyユーザー");
       })
-      .catch(() => {
-        if (active) setIsLoggedIn(false);
-      });
+      .catch(() => undefined);
     return () => {
       active = false;
     };
+  }, []);
+
+  useEffect(() => {
+    if (!localStorage.getItem("drive-music-swipe-tutorial-seen")) setShowTutorial(true);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/spotify/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ queries: mockTracks.map(({ name, artist }) => `${name} ${artist}`) }),
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        const data = (await response.json()) as TrackSearchResponse;
+        if (!response.ok || !data.results) return;
+        const matchedTracks = mockTracks.map((entry, index) => {
+          const items = data.results?.[index]?.tracks?.items ?? [];
+          const normalizedName = entry.name.toLocaleLowerCase();
+          const normalizedArtist = entry.artist.toLocaleLowerCase();
+          return items.find((track) =>
+            track.name.toLocaleLowerCase() === normalizedName &&
+            track.artists.some((artist) => artist.name.toLocaleLowerCase() === normalizedArtist) &&
+            Boolean(track.album.images[0]?.url),
+          ) ?? items.find((track) => Boolean(track.album.images[0]?.url)) ?? mockTrack(entry, index);
+        });
+        if (active) setPresetTracks(matchedTracks);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
   }, []);
 
   async function searchMusic(event?: FormEvent<HTMLFormElement>) {
@@ -88,12 +140,12 @@ export default function MusicPage() {
     }
   }
 
-  function playTrack(track: Track) {
+  function playSelectedTrack(track: Track) {
     if (!isLoggedIn) {
       window.location.assign(`/auth/login?returnTo=${encodeURIComponent("/music")}`);
       return;
     }
-    setAutoPlayTrack({ ...track });
+    requestPlayTrack(track);
     setNotice(`${track.name} を再生します。`);
   }
 
@@ -112,17 +164,30 @@ export default function MusicPage() {
         (track: Track) => track.name === name && track.artists.some((item) => item.name === artist),
       ) ?? data.tracks?.items?.[0];
       if (!response.ok || !match) throw new Error("再生できる曲が見つかりませんでした。");
-      playTrack(match);
+      playSelectedTrack(match);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "曲を再生できませんでした。");
     }
   }
 
   function addToPlaylist(track: Track) {
-    if (addedIds.has(track.id)) return;
-    setPlaylist((current) => [...current, track]);
-    setAddedIds((current) => new Set(current).add(track.id));
+    if (playlist.some((item) => item.id === track.id)) return;
+    addTrack(track);
     setNotice(`「${track.name}」をこの画面のプレイリストに追加しました。`);
+  }
+
+  function dismissTutorial() {
+    localStorage.setItem("drive-music-swipe-tutorial-seen", "1");
+    setShowTutorial(false);
+  }
+
+  function finishSwipe(trackId: string, endX: number) {
+    const startX = touchStartX.current;
+    touchStartX.current = null;
+    if (startX === null) return;
+    const delta = endX - startX;
+    if (delta < -35) setSwipedTrackId(trackId);
+    if (delta > 35) setSwipedTrackId(null);
   }
 
   return (
@@ -134,6 +199,41 @@ export default function MusicPage() {
         <h1>PLAYLIST</h1>
         <span className={styles.headerSpacer} />
       </header>
+
+      <section className={styles.carStereo} aria-label="車載プレイヤー">
+        <span className={`${styles.sideMirror} ${styles.leftMirror}`} aria-hidden="true" />
+        <span className={`${styles.sideMirror} ${styles.rightMirror}`} aria-hidden="true" />
+        <div className={styles.radioDisplay}>
+          <img
+            className={styles.radioCover}
+            src={playback.currentTrack?.album.images[0]?.url ?? "/figma/decor/home-superstar-cover.png"}
+            alt={playback.currentTrack ? `${playback.currentTrack.name}のジャケット` : ""}
+          />
+          <div className={styles.radioTrack}>
+            <strong>{playback.currentTrack?.name ?? "再生中の曲"}</strong>
+            <small>{playback.currentTrack?.artists.map((artist) => artist.name).join(", ") ?? "曲を選ぶと表示されます"}</small>
+            <input
+              className={styles.radioSeek}
+              type="range"
+              min={0}
+              max={playback.duration || 1}
+              value={Math.min(playback.position, playback.duration || 1)}
+              onChange={(event) => void controls?.seekTo(Number(event.target.value))}
+              disabled={!playback.duration}
+              aria-label="再生位置"
+            />
+          </div>
+        </div>
+        <div className={styles.radioSpeakers} aria-hidden="true"><i /><span /><i /></div>
+        <div className={styles.radioDeck} aria-hidden="true"><span /><span /></div>
+      </section>
+
+      {showTutorial && (
+        <aside className={styles.tutorial} role="status">
+          <span>スライドでいいねと消去が表示されるよ！</span>
+          <button type="button" onClick={dismissTutorial} aria-label="チュートリアルを閉じる">×</button>
+        </aside>
+      )}
 
       <form className={styles.searchForm} onSubmit={searchMusic}>
         <label className={styles.searchBox}>
@@ -153,21 +253,18 @@ export default function MusicPage() {
       </form>
 
       <section className={styles.results} aria-label="検索結果">
-        <div className={styles.artistHeading}>
-          <span>backnumber</span>
-        </div>
         {error && <p className={styles.message} role="alert">{error}</p>}
         {searchStarted && !loading && !error && tracks.length === 0 && (
           <p className={styles.message}>検索結果がここに表示されます。</p>
         )}
         {tracks.map((track, index) => {
-          const added = addedIds.has(track.id);
+          const added = playlist.some((item) => item.id === track.id);
           return (
             <div className={styles.resultRow} key={track.id}>
               <button
                 className={styles.trackButton}
                 type="button"
-                onClick={() => playTrack(track)}
+                onClick={() => playSelectedTrack(track)}
                 aria-label={`${track.name} / ${track.artists.map((artist) => artist.name).join(", ")} を再生`}
               >
                 <span className={styles.trackNumber}>{index + 1}</span>
@@ -208,27 +305,39 @@ export default function MusicPage() {
         {playlist.length > 0 && (
           <div className={styles.playlistAdded}>
             {playlist.map((track, index) => (
-              <button key={track.id} type="button" className={styles.playlistRow} onClick={() => playTrack(track)}>
-                <span className={styles.trackNumber}>{index + 1}</span>
-                {track.album.images[0]?.url ? <img className={styles.cover} src={track.album.images[0].url} alt="" /> : null}
-                <span className={styles.trackInfo}><strong>{track.name}</strong><small>{track.artists.map((artist) => artist.name).join(", ")}</small></span>
-              </button>
+              <div className={styles.swipeRow} key={track.id} onTouchStart={(event) => { touchStartX.current = event.touches[0]?.clientX ?? null; }} onTouchEnd={(event) => finishSwipe(track.id, event.changedTouches[0]?.clientX ?? 0)}>
+                {swipedTrackId === track.id && (
+                  <div className={styles.swipeActions}>
+                    <button type="button" className={isFavorite(track.id) ? styles.favoriteActive : ""} onClick={() => toggleFavorite(track.id)} aria-label={isFavorite(track.id) ? "お気に入りを解除" : "お気に入りに追加"}>♥</button>
+                    <button type="button" onClick={() => { removeTrack(track.id); setSwipedTrackId(null); }} aria-label="プレイリストから削除">×</button>
+                  </div>
+                )}
+                <button type="button" className={`${styles.playlistRow} ${swipedTrackId === track.id ? styles.rowSwiped : ""} ${playback.currentTrack?.id === track.id && playback.isPlaying ? styles.rowPlaying : ""}`} onClick={() => playSelectedTrack(track)}>
+                  <span className={styles.trackNumber}>{index + 1}</span>
+                  {track.album.images[0]?.url ? <img className={styles.cover} src={track.album.images[0].url} alt="" /> : <span className={styles.coverPlaceholder}>♫</span>}
+                  <span className={styles.trackInfo}><strong>{track.name}</strong><small>{track.artists.map((artist) => artist.name).join(", ")}</small></span>
+                </button>
+              </div>
             ))}
           </div>
         )}
-        {mockTracks.map((track, index) => (
+        {presetTracks.map((track, index) => (
           <button
             type="button"
             className={styles.mockRow}
-            key={`${track.name}-${index}`}
-            onClick={() => void playMockTrack(track.name, track.artist)}
-            aria-label={`${track.name} / ${track.artist} を検索して再生`}
+            key={`${track.id}-${index}`}
+            onClick={() => track.id.startsWith("mock-")
+              ? void playMockTrack(track.name, track.artists[0]?.name ?? "")
+              : playSelectedTrack(track)}
+            aria-label={`${track.name} / ${track.artists.map((artist) => artist.name).join(", ")} を再生`}
           >
             <span className={styles.trackNumber}>{index + 2}</span>
-            <span className={styles.mockCover} aria-hidden="true">♫</span>
+            {track.album.images[0]?.url
+              ? <img className={styles.cover} src={track.album.images[0].url} alt={`${track.album.name}のジャケット`} />
+              : <span className={styles.mockCover} aria-hidden="true">♫</span>}
             <span className={styles.trackInfo}>
               <strong>{track.name}</strong>
-              <small>{track.artist}</small>
+              <small>{track.artists.map((artist) => artist.name).join(", ")}</small>
             </span>
           </button>
         ))}
@@ -242,13 +351,14 @@ export default function MusicPage() {
       )}
 
       {notice && <p className={styles.notice} role="status">{notice}</p>}
+      {userName && <span className={styles.playerUser}>{userName} · Spotify</span>}
 
-      {isLoggedIn && (
-        <section className={styles.player} aria-label="Spotifyプレイヤー">
-          <div className={styles.playerUser}>{userName} · Spotify</div>
-          <SpotifyPlayer tracks={tracks} autoPlayTrack={autoPlayTrack} />
-        </section>
-      )}
+      <nav className={styles.musicNav} aria-label="メインメニュー">
+        <Link href="/home" aria-label="ホーム"><span>⌂</span><small>ホーム</small></Link>
+        <Link href="/music" aria-current="page" aria-label="音楽"><span>♫</span><small>音楽</small></Link>
+        <Link href="/game" aria-label="あそぶ"><span>▣</span><small>あそぶ</small></Link>
+        <Link href="/profile" aria-label="プロフィール"><span>◎</span><small>プロフィール</small></Link>
+      </nav>
     </main>
   );
 }

@@ -10,13 +10,6 @@
   --mobile-footer-height: min(19.85vw, 78px);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: "M PLUS 1 Code", "Hiragino Kaku Gothic ProN", sans-serif;
-  --font-mono: "M PLUS 1 Code", monospace;
-}
-
 * {
   box-sizing: border-box;
 }

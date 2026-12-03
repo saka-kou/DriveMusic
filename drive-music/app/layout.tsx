@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import PlaybackProvider from "./components/PlaybackProvider";
 
 export const metadata: Metadata = {
   title: "DriveMusic",
@@ -9,7 +10,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ja">
-      <body>{children}</body>
+      <body>
+        <PlaybackProvider>{children}</PlaybackProvider>
+      </body>
     </html>
   );
 }
