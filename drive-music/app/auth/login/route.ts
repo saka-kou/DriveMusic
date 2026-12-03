@@ -56,6 +56,18 @@ export async function GET(request: NextRequest) {
         );
     }
 
+    // The OAuth state cookie must be created on the same host that Spotify
+    // uses for the callback. `localhost` and `127.0.0.1` have separate cookie
+    // jars, even when they point to the same machine.
+    const callbackOrigin = new URL(redirectUri).origin;
+    if (request.nextUrl.origin !== callbackOrigin) {
+        const canonicalLoginUrl = new URL(
+            `${request.nextUrl.pathname}${request.nextUrl.search}`,
+            callbackOrigin,
+        );
+        return NextResponse.redirect(canonicalLoginUrl);
+    }
+
     const state = randomBytes(32).toString("hex");
 
     // Only request scopes required by the current profile and playback features.

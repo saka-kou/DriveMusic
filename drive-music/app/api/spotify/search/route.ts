@@ -99,7 +99,7 @@ export async function POST(request: Request) {
 
     if (
         !Array.isArray(queries) ||
-        queries.length !== 2 ||
+        queries.length < 1 || queries.length > 10 ||
         !queries.every((query) => typeof query === "string" && query.trim().length > 0 && query.length <= 200)
     ) {
         return Response.json({ error: "検索する曲の情報が正しくありません。" }, { status: 400 });

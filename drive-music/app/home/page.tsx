@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import MobileCanvas from "@/app/components/MobileCanvas";
 import styles from "./home.module.css";
 import LocationButton, { type DriveContext } from "@/features/location/LocationButton";
+import { usePlayback } from "@/app/components/PlaybackProvider";
 
 type SongSuggestion = {
     title: string;
@@ -32,7 +33,6 @@ type PlaylistTrack = {
     };
 };
 
-const PLAYLIST_STORAGE_KEY = "drive-music-playlist";
 type RoomStage = "create" | "qr" | "scan" | "ready" | null;
 
 type RecommendationResponse = {
@@ -51,11 +51,10 @@ type SpotifyBatchSearchResponse = {
 
 export default function HomePage() {
     const router = useRouter();
+    const { playlist, setPlaylist, playback, controls } = usePlayback();
     const [roomStage, setRoomStage] = useState<RoomStage>(null);
     const [authChecking, setAuthChecking] = useState(false);
     const [driveContext, setDriveContext] = useState<DriveContext | null>(null);
-    const [playlist, setPlaylist] = useState<PlaylistTrack[]>([]);
-    const [playlistLoaded, setPlaylistLoaded] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState("");
     const [progress, setProgress] = useState("");
@@ -71,7 +70,7 @@ export default function HomePage() {
         try {
             const response = await fetch("/api/spotify/me", { cache: "no-store" });
             if (response.ok) {
-                setRoomStage("create");
+                router.push("/music");
                 return;
             }
         } catch {
@@ -79,7 +78,7 @@ export default function HomePage() {
         } finally {
             setAuthChecking(false);
         }
-        const returnTo = "/home?room=create";
+        const returnTo = "/music";
         window.location.assign(`/auth/login?returnTo=${encodeURIComponent(returnTo)}`);
     }
 
@@ -87,25 +86,6 @@ export default function HomePage() {
         setRoomStage(null);
         router.replace("/home");
     }
-
-    useEffect(() => {
-        try {
-            const storedPlaylist = localStorage.getItem(PLAYLIST_STORAGE_KEY);
-            if (storedPlaylist) {
-                const parsed = JSON.parse(storedPlaylist) as PlaylistTrack[];
-                if (Array.isArray(parsed)) setPlaylist(parsed);
-            }
-        } catch {
-            localStorage.removeItem(PLAYLIST_STORAGE_KEY);
-        } finally {
-            setPlaylistLoaded(true);
-        }
-    }, []);
-
-    useEffect(() => {
-        if (!playlistLoaded) return;
-        localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(playlist));
-    }, [playlist, playlistLoaded]);
 
     useEffect(() => {
         if (!driveContext) return;
@@ -252,13 +232,25 @@ export default function HomePage() {
 
                     <section className={styles.musicCard} aria-label="ミニプレイヤー">
                         <div className={styles.trackPreview}>
-                            <img className={styles.albumMock} src="/figma/decor/home-superstar-cover.png" alt="" />
-                            <span className={styles.trackTitle}><strong>スーパースター</strong><small>back number</small></span>
+                            <img className={styles.albumMock} src={playback.currentTrack?.album.images[0]?.url ?? "/figma/decor/home-superstar-cover.png"} alt={playback.currentTrack ? `${playback.currentTrack.name}のジャケット` : ""} />
+                            <span className={styles.trackTitle}>
+                                <strong>{playback.currentTrack?.name ?? "スーパースター"}</strong>
+                                <small>{playback.currentTrack?.artists.map((artist) => artist.name).join(", ") ?? "back number"}</small>
+                            </span>
                         </div>
-                        <div className={styles.progress} />
+                        <input
+                            className={styles.progress}
+                            type="range"
+                            min={0}
+                            max={playback.duration || 1}
+                            value={Math.min(playback.position, playback.duration || 1)}
+                            onChange={(event) => void controls?.seekTo(Number(event.target.value))}
+                            disabled={!playback.duration}
+                            aria-label="再生位置"
+                        />
                         <div className={styles.controls}>
                             <button type="button" onClick={() => router.push("/music")} aria-label="前の曲">◀◀</button>
-                            <button type="button" onClick={() => router.push("/music")} aria-label="音楽プレイヤーを開く">Ⅱ</button>
+                            <button type="button" onClick={() => void controls?.togglePlayback()} aria-label={playback.isPlaying ? "一時停止" : "再生"} disabled={!playback.isReady}>{playback.isPlaying ? "Ⅱ" : "▶"}</button>
                             <button type="button" onClick={() => router.push("/music")} aria-label="次の曲">▶▶</button>
                         </div>
                     </section>

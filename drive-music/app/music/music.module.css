@@ -3,7 +3,7 @@
   width: var(--screen-width);
   min-height: 100dvh;
   margin-inline: auto;
-  padding: 1.9rem 1rem 8rem;
+  padding: 1rem 1rem 11rem;
   background: #fffdf5;
   color: #121212;
   font-size: min(4.07vw, 16px);
@@ -47,6 +47,152 @@
 
 .headerSpacer {
   width: 2.7rem;
+}
+
+.carStereo {
+  position: relative;
+  height: 9.8rem;
+  margin: 0.7rem 0 1.2rem;
+}
+
+.sideMirror {
+  position: absolute;
+  z-index: 2;
+  top: 2rem;
+  width: 1.55rem;
+  height: 1.1rem;
+  border-radius: 0.15rem;
+  background: #171707;
+}
+
+.sideMirror::after {
+  position: absolute;
+  bottom: -0.35rem;
+  width: 0.28rem;
+  height: 0.5rem;
+  background: #171707;
+  content: "";
+}
+
+.leftMirror { left: 0; }
+.leftMirror::after { right: 0.15rem; transform: rotate(-8deg); }
+.rightMirror { right: 0; }
+.rightMirror::after { left: 0.15rem; transform: rotate(8deg); }
+
+.radioDisplay {
+  position: absolute;
+  top: 0;
+  left: 8%;
+  display: flex;
+  width: 84%;
+  height: 5.1rem;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 1rem;
+  clip-path: polygon(13% 0, 87% 0, 100% 100%, 0 100%);
+  background: #1c1707;
+  color: #fffdf5;
+}
+
+.radioCover {
+  width: 3.6rem;
+  height: 3.6rem;
+  flex: 0 0 3.6rem;
+  border-radius: 0.45rem;
+  object-fit: cover;
+}
+
+.radioTrack {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.16rem;
+}
+
+.radioTrack strong,
+.radioTrack small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.radioTrack strong { font-size: 0.78rem; }
+.radioTrack small { font-size: 0.62rem; }
+
+.radioSeek {
+  width: 100%;
+  height: 0.45rem;
+  margin: 0.12rem 0 0;
+  accent-color: #ffcd00;
+}
+
+.radioSpeakers {
+  position: absolute;
+  top: 5.3rem;
+  left: 3%;
+  display: flex;
+  width: 94%;
+  height: 2.45rem;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 0.4rem;
+  border: 0.28rem solid #080808;
+  border-radius: 0.7rem;
+  background: #1b1b1b;
+}
+
+.radioSpeakers i {
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 0.2rem solid #080808;
+  border-radius: 50%;
+  background: #fffdf5;
+}
+
+.radioSpeakers span {
+  width: 55%;
+  height: 1px;
+  background: repeating-linear-gradient(to bottom, #fffdf5 0 1px, transparent 1px 5px);
+}
+
+.radioDeck {
+  position: absolute;
+  right: 2%;
+  bottom: 0;
+  left: 2%;
+  display: flex;
+  height: 0.8rem;
+  align-items: center;
+  justify-content: space-around;
+  border: 0.2rem solid #151515;
+  border-radius: 0.45rem;
+  background: #fffdf5;
+}
+
+.radioDeck span { width: 35%; height: 0.2rem; border-radius: 1rem; background: #151515; }
+
+.tutorial {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.7rem 0;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.65rem;
+  background: #518561;
+  color: #fffdf5;
+  font-size: 0.75rem;
+}
+
+.tutorial button {
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 20%);
+  color: inherit;
+  font-size: 1.2rem;
 }
 
 .searchForm {
@@ -105,24 +251,6 @@
 
 .results {
   margin-top: 4.3rem;
-}
-
-.artistHeading {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin-bottom: 1rem;
-  font-size: 1.05rem;
-  font-weight: 700;
-  text-align: center;
-}
-
-.artistHeading::before,
-.artistHeading::after {
-  height: 1px;
-  flex: 1;
-  background: #d8d5cb;
-  content: "";
 }
 
 .message {
@@ -283,13 +411,51 @@
   margin-bottom: 0.6rem;
 }
 
+.swipeRow {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 0.6rem;
+}
+
+.swipeActions {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem;
+  background: #518561;
+}
+
+.swipeActions button {
+  display: grid;
+  width: 2.6rem;
+  height: 2.6rem;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #ff2f00;
+  color: white;
+  font-size: 1.25rem;
+}
+
+.swipeActions button:last-child { background: #168fea; font-size: 1.5rem; }
+.swipeActions .favoriteActive { background: #b90c00; }
+
 .playlistRow {
+  position: relative;
+  z-index: 1;
   width: calc(100% + 2rem);
   margin-inline: -1rem;
   padding-inline: 0.6rem;
   background: #fffdf5;
   cursor: pointer;
+  transition: transform 180ms ease, background-color 180ms ease, color 180ms ease;
 }
+
+.rowSwiped { transform: translateX(-6.1rem); }
+.rowPlaying { background: #518561; color: #fffdf5; }
 
 .mockRow {
   display: flex;
@@ -357,6 +523,36 @@
 .playerUser {
   display: none;
 }
+
+.musicNav {
+  position: fixed;
+  z-index: 31;
+  bottom: 0;
+  left: 50%;
+  display: grid;
+  width: min(88.7vw, 349px);
+  height: var(--mobile-footer-height);
+  grid-template-columns: repeat(4, 1fr);
+  padding: 0.35rem 0.25rem;
+  transform: translateX(-50%);
+  border-radius: 1rem 1rem 0 0;
+  background: #518561;
+}
+
+.musicNav a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12rem;
+  border-radius: 50%;
+  color: #fffdf5;
+  font-size: 0.62rem;
+  text-decoration: none;
+}
+
+.musicNav a span { font-size: 1.45rem; line-height: 1; }
+.musicNav a[aria-current="page"] { margin-top: -0.65rem; border: 0.25rem solid #fffdf5; background: #78c48f; }
 
 @media (min-width: 393px) {
   .page {

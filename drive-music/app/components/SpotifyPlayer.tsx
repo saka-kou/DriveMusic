@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 
-type Track = {
+export type Track = {
     id: string;
     name: string;
     artists: {
@@ -47,11 +47,28 @@ declare global {
 type SpotifyPlayerProps = {
     tracks: Track[];
     autoPlayTrack?: Track | null;
+    onPlaybackChange?: (playback: PlaybackSnapshot) => void;
+    onControlsChange?: (controls: PlaybackControls) => void;
+};
+
+export type PlaybackSnapshot = {
+    currentTrack: Track | null;
+    isPlaying: boolean;
+    position: number;
+    duration: number;
+    isReady: boolean;
+};
+
+export type PlaybackControls = {
+    togglePlayback: () => Promise<void>;
+    seekTo: (positionMs: number) => Promise<void>;
 };
 
 export default function SpotifyPlayer({
     tracks,
     autoPlayTrack = null,
+    onPlaybackChange,
+    onControlsChange,
 }: SpotifyPlayerProps) {
     const playerRef = useRef<SpotifyPlayerInstance | null>(null);
     const deviceIdRef = useRef<string | null>(null);
@@ -291,7 +308,7 @@ export default function SpotifyPlayer({
     }, [autoPlayTrack, isReady, playTrack]);
 
     // 共通の再生・一時停止ボタン
-    const togglePlayback = async () => {
+    const togglePlayback = useCallback(async () => {
         if (!playerRef.current || !isReady) return;
 
         setError("");
@@ -322,24 +339,33 @@ export default function SpotifyPlayer({
             console.error(err);
             setError("再生状態を変更できませんでした。");
         }
-    };
+    }, [currentTrack, isPlaying, isReady, playTrack, selectedTrack]);
 
     // 再生位置を変更
     const handleSeek = async (
         event: ChangeEvent<HTMLInputElement>
     ) => {
-        if (!playerRef.current) return;
-
         const nextPosition = Number(event.target.value);
+        await seekTo(nextPosition);
+    };
 
+    const seekTo = useCallback(async (nextPosition: number) => {
+        if (!playerRef.current) return;
         setPosition(nextPosition);
-
         try {
             await playerRef.current.seek(nextPosition);
         } catch {
             setError("再生位置を変更できませんでした。");
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        onPlaybackChange?.({ currentTrack, isPlaying, position, duration, isReady });
+    }, [currentTrack, duration, isPlaying, isReady, onPlaybackChange, position]);
+
+    useEffect(() => {
+        onControlsChange?.({ togglePlayback, seekTo });
+    }, [onControlsChange, seekTo, togglePlayback]);
 
     // 時間表示
     const formatTime = (milliseconds: number) => {
